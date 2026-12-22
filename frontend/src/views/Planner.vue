@@ -10,7 +10,9 @@ import RouteOptions from '../components/RouteOptions.vue';
 import { transitLink } from '../transit-link';
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { api, json, ApiError } from '../api';
+import { api, json } from '../api';
+import { writeWithRecovery } from '../write-recovery';
+import { createNoteDrafts } from '../note-drafts';
 import { state, selectTrip, notify, categoryName } from '../store';
 import { recommendationRecovery } from '../recommendation-recovery';
 import type { Trip, Segment, Day, Place } from '../types';
@@ -47,22 +49,31 @@ const { remoteChanged, markSynchronized } = useTripSynchronization(
   () => String(route.params.id),
   (message) => (error.value = message),
 );
-async function saveBudget(p: any) {
+const savedItem = (date: string, placeId: string) =>
+  trip.value?.days.find((d) => d.date === date)?.items.find((p) => p.id === placeId);
+async function saveBudget(
+  p: Omit<Place, 'estimatedCost'> & { estimatedCost?: number | '' | null },
+) {
   if (saving.value || !current.value) return;
+  const { date, revision } = current.value,
+    estimatedCost = p.estimatedCost === '' ? null : (p.estimatedCost ?? null);
   saving.value = true;
+  error.value = '';
   try {
-    const r = await api(
-      `/trips/${route.params.id}/days/${active.value}/items/${p.id}/budget`,
-      json('PATCH', {
-        estimatedCost: p.estimatedCost === '' ? null : (p.estimatedCost ?? null),
-        expectedRevision: current.value.revision,
-      }),
-    );
-    current.value.revision = r.revision;
-    await load();
-    notify('예상 비용 저장');
-  } catch (e: any) {
-    error.value = e.message;
+    const outcome = await writeWithRecovery({
+      send: () =>
+        api(
+          `/trips/${route.params.id}/days/${date}/items/${p.id}/budget`,
+          json('PATCH', { estimatedCost, expectedRevision: revision }),
+        ),
+      reload: load,
+      landed: () => (savedItem(date, p.id)?.estimatedCost ?? null) === estimatedCost,
+    });
+    if (outcome.state === 'saved') {
+      await load();
+      notify('예상 비용 저장');
+    } else if (outcome.state === 'recovered') notify(outcome.message);
+    else error.value = outcome.message;
   } finally {
     saving.value = false;
   }
@@ -130,10 +141,10 @@ async function load(): Promise<boolean> {
     return false;
   }
 }
-// 응답을 받지 못했거나 서버 오류로 끝난 쓰기는 저장됐는지 알 수 없다
-const outcomeUnknown = (e: unknown) => !(e instanceof ApiError) || e.status >= 500;
+const noteDrafts = createNoteDrafts();
 async function applyTripSnapshot(snapshot: Trip, token: number) {
   if (token !== loadGeneration || snapshot.id !== String(route.params.id)) return;
+  noteDrafts.carryOver(trip.value, snapshot);
   trip.value = snapshot;
   const slug =
     trip.value.title
@@ -220,36 +231,27 @@ async function chooseDay(date: string) {
 }
 async function saveOrder(ids: string[]) {
   if (saving.value || !current.value) return;
-  const date = active.value,
-    expectedRevision = current.value.revision;
+  const { date, revision } = current.value;
   saving.value = true;
   error.value = '';
   try {
-    await api(
-      `/trips/${route.params.id}/days/${date}/items`,
-      json('PUT', { placeIds: ids, expectedRevision }),
-    );
-    await load();
-    notify('변경한 일정을 저장했어요.');
-  } catch (e: any) {
-    if (!outcomeUnknown(e)) {
-      error.value = e.message;
-      if (e.status === 409) await load();
-      return;
-    }
-    // 저장 여부를 모르는 상태로 이전 순서를 보여 주지 않도록 최신 일정을 다시 읽어 결과를 판정한다
-    if (!(await load())) {
-      error.value = '저장 결과를 확인하지 못했어요. 새로고침해 변경이 반영됐는지 확인해주세요.';
-      return;
-    }
-    const saved = trip.value?.days.find((d) => d.date === date)?.items.map((p) => p.id) || [];
-    if (saved.length === ids.length && saved.every((id, i) => id === ids[i])) {
-      error.value = '';
-      notify('저장 응답이 끊겼지만 다시 확인해 보니 변경이 저장됐어요.');
-    } else {
-      error.value =
-        '저장 응답을 받지 못했고, 최신 일정을 확인해 보니 변경이 반영되지 않았어요. 다시 시도해주세요.';
-    }
+    const outcome = await writeWithRecovery({
+      send: () =>
+        api(
+          `/trips/${route.params.id}/days/${date}/items`,
+          json('PUT', { placeIds: ids, expectedRevision: revision }),
+        ),
+      reload: load,
+      landed: () => {
+        const saved = trip.value?.days.find((d) => d.date === date)?.items || [];
+        return saved.length === ids.length && saved.every((p, i) => p.id === ids[i]);
+      },
+    });
+    if (outcome.state === 'saved') {
+      await load();
+      notify('변경한 일정을 저장했어요.');
+    } else if (outcome.state === 'recovered') notify(outcome.message);
+    else error.value = outcome.message;
   } finally {
     saving.value = false;
   }
@@ -264,15 +266,24 @@ function remove(id: string) {
 }
 async function addDay() {
   if (saving.value) return;
+  const known = new Set(trip.value?.days.map((d) => d.date));
+  const added = () => trip.value?.days.find((d) => !known.has(d.date))?.date;
   saving.value = true;
   error.value = '';
   try {
-    const result = await api(`/trips/${route.params.id}/days`, json('POST', {}));
-    active.value = result.date;
-    await load();
-    notify('다음 날짜를 추가했어요.');
-  } catch (e: any) {
-    error.value = e.message;
+    const outcome = await writeWithRecovery({
+      send: () => api<{ date: string }>(`/trips/${route.params.id}/days`, json('POST', {})),
+      reload: load,
+      landed: () => added() !== undefined,
+    });
+    if (outcome.state === 'saved') {
+      active.value = outcome.result.date;
+      await load();
+      notify('다음 날짜를 추가했어요.');
+    } else if (outcome.state === 'recovered') {
+      await chooseDay(added()!);
+      notify(outcome.message);
+    } else error.value = outcome.message;
   } finally {
     saving.value = false;
   }
@@ -297,19 +308,32 @@ async function update() {
     saving.value = false;
   }
 }
-async function saveNote(p: any) {
+async function saveNote(p: Place) {
   if (saving.value || !current.value) return;
-  const day = current.value;
+  const day = current.value,
+    note = p.note || '';
   saving.value = true;
+  error.value = '';
   try {
-    const result = await api(
-      '/trips/' + route.params.id + '/days/' + day.date + '/items/' + p.id + '/note',
-      json('PATCH', { note: p.note || '', expectedRevision: day.revision }),
-    );
-    day.revision = result.revision;
-    notify('메모를 저장했어요.');
-  } catch (e: any) {
-    error.value = e.message;
+    const outcome = await writeWithRecovery({
+      send: () =>
+        api<{ revision: number }>(
+          `/trips/${route.params.id}/days/${day.date}/items/${p.id}/note`,
+          json('PATCH', { note, expectedRevision: day.revision }),
+        ),
+      reload: load,
+      landed: () => noteDrafts.savedNote(day.date, p.id) === note,
+    });
+    if (outcome.state === 'saved') {
+      day.revision = outcome.result.revision;
+      noteDrafts.markSaved(day.date, p.id, note);
+      notify('메모를 저장했어요.');
+    } else if (outcome.state === 'recovered') notify(outcome.message);
+    else
+      error.value =
+        outcome.state === 'conflict'
+          ? '다른 화면에서 일정이 바뀌어 최신 일정을 불러왔어요. 작성한 메모는 남겨 두었으니 다시 저장해주세요.'
+          : outcome.message;
   } finally {
     saving.value = false;
   }
@@ -318,24 +342,29 @@ const transportName = (value: string) =>
   ({ DRIVE: '렌터카', TAXI: '택시', WALK: '도보', BICYCLE: '자전거', TRANSIT: '대중교통' })[
     value
   ] || value;
+const scheduledAt = (date: string, placeId: string, start: number | null, end: number | null) => {
+  const item = savedItem(date, placeId);
+  return !!item && (item.startMinute ?? null) === start && (item.endMinute ?? null) === end;
+};
 async function shiftVisit(day: Day, place: Place, start: number, end: number) {
   if (saving.value) return;
   saving.value = true;
   error.value = '';
   try {
-    await api(
-      `/trips/${trip.value!.id}/days/${day.date}/items/${place.id}/schedule`,
-      json('PATCH', {
-        startMinute: start,
-        endMinute: end,
-        expectedRevision: day.revision,
-      }),
-    );
-    await load();
-    notify(`${place.name} · ${clockTime(start)} 시작으로 옮겼어요.`);
-  } catch (e: any) {
-    error.value = e.message;
-    if (e.status === 409) await load();
+    const outcome = await writeWithRecovery({
+      send: () =>
+        api(
+          `/trips/${route.params.id}/days/${day.date}/items/${place.id}/schedule`,
+          json('PATCH', { startMinute: start, endMinute: end, expectedRevision: day.revision }),
+        ),
+      reload: load,
+      landed: () => scheduledAt(day.date, place.id, start, end),
+    });
+    if (outcome.state === 'saved') {
+      await load();
+      notify(`${place.name} · ${clockTime(start)} 시작으로 옮겼어요.`);
+    } else if (outcome.state === 'recovered') notify(outcome.message);
+    else error.value = outcome.message;
   } finally {
     saving.value = false;
   }
@@ -368,43 +397,50 @@ async function saveVisit(action: 'save' | 'auto' | 'delete') {
   }
   saving.value = true;
   visitError.value = '';
+  const base = `/trips/${route.params.id}/days/${day.date}/items`,
+    startMinute = action === 'auto' ? null : start,
+    endMinute = action === 'auto' ? null : end;
   try {
-    const base = `/trips/${trip.value!.id}/days/${day.date}/items`;
-    if (action === 'delete')
-      await api(
-        base,
-        json('PUT', {
-          placeIds: day.items.filter((p) => p.id !== place.id).map((p) => p.id),
-          expectedRevision: day.revision,
-        }),
-      );
-    else
-      await api(
-        `${base}/${place.id}/schedule`,
-        json('PATCH', {
-          startMinute: action === 'auto' ? null : start,
-          endMinute: action === 'auto' ? null : end,
-          expectedRevision: day.revision,
-        }),
-      );
-    scheduleEdit.value = null;
-    await load();
-    notify(
-      action === 'delete'
-        ? '일정에서 장소를 삭제했어요.'
-        : action === 'auto'
-          ? '빈 시간에 자동으로 배치했어요.'
-          : '방문 시간을 저장했어요.',
-    );
-  } catch (e: any) {
-    visitError.value = e.message;
-    if (e.status === 409) {
+    const outcome = await writeWithRecovery({
+      send: () =>
+        action === 'delete'
+          ? api(
+              base,
+              json('PUT', {
+                placeIds: day.items.filter((p) => p.id !== place.id).map((p) => p.id),
+                expectedRevision: day.revision,
+              }),
+            )
+          : api(
+              `${base}/${place.id}/schedule`,
+              json('PATCH', { startMinute, endMinute, expectedRevision: day.revision }),
+            ),
+      reload: load,
+      landed: () =>
+        action === 'delete'
+          ? !savedItem(day.date, place.id)
+          : scheduledAt(day.date, place.id, startMinute, endMinute),
+    });
+    if (outcome.state === 'saved' || outcome.state === 'recovered') {
+      scheduleEdit.value = null;
+      if (outcome.state === 'recovered') return notify(outcome.message);
       await load();
-      const fresh = trip.value?.days.find((d) => d.date === day.date);
-      if (fresh && scheduleEdit.value) scheduleEdit.value.day = fresh;
-      visitError.value =
-        '다른 화면에서 일정이 바뀌었어요. 최신 시간표를 확인하고 다시 저장해주세요.';
+      notify(
+        action === 'delete'
+          ? '일정에서 장소를 삭제했어요.'
+          : action === 'auto'
+            ? '빈 시간에 자동으로 배치했어요.'
+            : '방문 시간을 저장했어요.',
+      );
+      return;
     }
+    // 수정 창은 열어 두고, 다시 저장할 수 있도록 최신 일정의 저장 버전으로 바꾼다
+    const fresh = trip.value?.days.find((d) => d.date === day.date);
+    if (fresh && scheduleEdit.value) scheduleEdit.value.day = fresh;
+    visitError.value =
+      outcome.state === 'conflict'
+        ? '다른 화면에서 일정이 바뀌었어요. 최신 시간표를 확인하고 다시 저장해주세요.'
+        : outcome.message;
   } finally {
     saving.value = false;
   }
@@ -658,6 +694,19 @@ const duration = (seconds: number) => {
                     :aria-label="p.name + ' 메모'"
                     placeholder="예약 시간, 꼭 보고 싶은 것…"
                   />
+                  <p
+                    v-if="noteDrafts.clash(current.date, p.id) !== undefined"
+                    role="status"
+                    class="note-clash"
+                  >
+                    다른 화면에서 이 메모를
+                    {{
+                      noteDrafts.clash(current.date, p.id)
+                        ? `“${noteDrafts.clash(current.date, p.id)}”(으)로 바꿨어요.`
+                        : '지웠어요.'
+                    }}
+                    저장하면 지금 작성한 내용으로 바뀌어요.
+                  </p>
                   <button class="text-button" :disabled="saving" @click="saveNote(p)">
                     메모 저장
                   </button>
@@ -965,6 +1014,13 @@ const duration = (seconds: number) => {
   line-height: 1.6;
 }
 .stop-budget .text-button,
+.note-clash {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #a32d3b;
+  overflow-wrap: anywhere;
+}
 .stop-note .text-button {
   display: inline-flex;
   align-items: center;
