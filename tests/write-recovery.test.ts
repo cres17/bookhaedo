@@ -44,6 +44,15 @@ describe('플래너 쓰기 결과 판정', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('충돌 뒤 최신 일정을 읽지 못하면 불러왔다고 하지 않는다', async () => {
+    const outcome = await writeWithRecovery({
+      send: fails(new ApiError('다른 화면에서 변경됨', 409)),
+      reload: async () => false,
+      landed: () => true,
+    });
+    expect(outcome).toEqual({ state: 'rejected', message: '다른 화면에서 변경됨' });
+  });
+
   it('거절된 요청은 서버 안내를 그대로 전하고 다시 읽지 않는다', async () => {
     const reload = vi.fn(async () => true);
     const outcome = await writeWithRecovery({

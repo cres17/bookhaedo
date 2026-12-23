@@ -1013,7 +1013,6 @@ const duration = (seconds: number) => {
   font-size: 12px;
   line-height: 1.6;
 }
-.stop-budget .text-button,
 .note-clash {
   margin: 8px 0 0;
   font-size: 12px;
@@ -1021,6 +1020,7 @@ const duration = (seconds: number) => {
   color: #a32d3b;
   overflow-wrap: anywhere;
 }
+.stop-budget .text-button,
 .stop-note .text-button {
   display: inline-flex;
   align-items: center;

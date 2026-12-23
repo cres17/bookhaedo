@@ -26,9 +26,9 @@ export async function writeWithRecovery<T>(write: {
   } catch (e) {
     if (!outcomeUnknown(e)) {
       const { status, message } = e as ApiError;
-      if (status !== 409) return { state: 'rejected', message };
-      await write.reload();
-      return { state: 'conflict', message };
+      // 최신 일정을 읽지 못했으면 불러왔다고 알리지 않고 서버의 안내만 전한다
+      const reloaded = status === 409 && (await write.reload());
+      return { state: reloaded ? 'conflict' : 'rejected', message };
     }
     if (!(await write.reload()))
       return {
