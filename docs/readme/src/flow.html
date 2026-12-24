@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>Book해도. 구조</title>
+<link rel="stylesheet" href="style.css">
+<style>:root { --main:#2e314e; --point:#d8404c; --tint:#e6ebf5; }</style>
+<section class="flow">
+  <h2>눈이 오면 일정이 바뀌기까지</h2>
+  <p>예보를 보고 대안을 고르는 일은 서버가, 바꿀지 말지는 여행자가 정합니다.</p>
+  <div class="steps" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+    <div class="step"><div class="pic"><div class="big">눈<small>영하 8도 ~ 영하 2도</small></div></div><h3>여행 날짜의 예보 확인</h3><p>좌표별 10일 예보를 10분 동안 캐시</p></div>
+    <div class="step"><div class="pic"><div class="rule"><i>비 · 눈</i><i>강수확률 70%</i><i>바람 40km/h</i></div></div><h3>악천후인지 판단</h3><p><code>adverseWeather()</code> 조건 중 하나라도 참이면</p></div>
+    <div class="step"><div class="pic"><img class="fill" src="candidates.png" alt=""></div><h3>가까운 실내 장소 찾기</h3><p><code>ST_DWithin</code> 20km, 실내 근거가 있는 곳만 최대 3곳</p></div>
+    <div class="step"><div class="pic"><img src="compare.png" style="width:176px;border-radius:8px" alt=""></div><h3>앞뒤 길을 미리 비교</h3><p>이전, 다음 장소와의 구간만 다시 계산</p></div>
+    <div class="step"><div class="pic"><img class="fill" src="calendar.png" alt=""></div><h3>고르면 저장</h3><p>버전이 다르면 409. 동행자의 수정을 지키고 다시 보여 줌</p></div>
+  </div>
+  <div class="lanes" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+    <div class="lane c" style="grid-column:span 1"><b>날씨</b>Open-Meteo</div>
+    <div class="lane " style="grid-column:span 2"><b>서버</b>Express, PostGIS로 거리 검색</div>
+    <div class="lane c" style="grid-column:span 1"><b>길찾기</b>Valhalla</div>
+    <div class="lane " style="grid-column:span 1"><b>저장</b>PostgreSQL</div>
+  </div>
+</section>
+<style>.rule{display:grid;gap:9px;justify-items:center}.rule i{font-style:normal;background:#fff;color:var(--main);border-radius:99px;padding:7px 16px;font-size:17px;font-weight:700}</style>
+</html>

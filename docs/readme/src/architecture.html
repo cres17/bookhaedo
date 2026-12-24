@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>Book해도. 아키텍처</title>
+<link rel="stylesheet" href="style.css">
+<style>:root { --main:#2e314e; --point:#d8404c; --tint:#e6ebf5; }</style>
+<section class="arch">
+  <h2>Book해도. 아키텍처</h2>
+  <p>날씨와 경로는 캐시를 거쳐 조회하고, 저장은 일정의 버전을 확인한 뒤에만 반영합니다.</p>
+  <div class="map" style="height:694px">
+    <div class="zone " style="left:0px;top:0px;width:1032px;height:142px">Vue 3 브라우저</div>
+    <div class="zone p" style="left:0px;top:204px;width:1032px;height:262px">Express 5 서버<small>TypeScript, Zod 입력 검증, 세션 쿠키, 요청 수 제한</small></div>
+    <div class="zone g" style="left:0px;top:528px;width:424px;height:166px">PostgreSQL 17<small>PostGIS</small></div>
+    <div class="zone g" style="left:456px;top:528px;width:576px;height:166px">외부 데이터</div>
+    <svg class="wire" width="1032" height="694"><defs><marker id="em" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="5.6" markerHeight="5.6" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--main)"/></marker><marker id="sm" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="5.6" markerHeight="5.6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--main)"/></marker><marker id="ep" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="5.6" markerHeight="5.6" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--point)"/></marker><marker id="sp" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="5.6" markerHeight="5.6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--point)"/></marker><marker id="eg" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="5.6" markerHeight="5.6" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:#8b93a0"/></marker><marker id="sg" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="5.6" markerHeight="5.6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:#8b93a0"/></marker></defs>
+      <path d="M160 124 L160 254" fill="none" style="stroke:var(--main)" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#sm)" marker-end="url(#em)"/>
+      <path d="M256 254 L256 186 L516 186 L516 124" fill="none" style="stroke:var(--point)" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ep)"/>
+      <path d="M636 298 L668 298" fill="none" style="stroke:var(--point)" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ep)"/>
+      <path d="M636 404 L668 404" fill="none" style="stroke:var(--point)" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#ep)"/>
+      <path d="M160 448 L160 572" fill="none" style="stroke:#8b93a0" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#sg)" marker-end="url(#eg)"/>
+      <path d="M318 448 L318 572" fill="none" style="stroke:#8b93a0" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#sg)" marker-end="url(#eg)"/>
+      <path d="M838 448 L838 497 L590 497 L590 572" fill="none" style="stroke:#8b93a0" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#eg)"/>
+      <path d="M838 448 L838 497 L744 497 L744 572" fill="none" style="stroke:#8b93a0" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#eg)"/>
+      <path d="M838 448 L838 497 L926 497 L926 572" fill="none" style="stroke:#8b93a0" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#eg)"/>
+    </svg>
+    <div class="node " style="left:24px;top:46px;width:304px;height:78px"><b>플래너</b><span>날짜별 시간표, 메모, 경비</span></div>
+    <div class="node k" style="left:364px;top:46px;width:304px;height:78px"><i>3</i><b>저장 복구</b><span class="m">write-recovery.ts</span><span>응답이 끊기면 다시 읽어 확인</span></div>
+    <div class="node " style="left:704px;top:46px;width:304px;height:78px"><b>Google Maps</b><span>지도와 장소 표시</span></div>
+    <div class="node k" style="left:24px;top:254px;width:250px;height:88px"><i>3</i><b>여행 · 일정 API</b><span class="m">requireRevision()</span><span class="m">SELECT … FOR UPDATE</span></div>
+    <div class="node k" style="left:24px;top:360px;width:250px;height:88px"><i>4</i><b>여행 목록</b><span class="m">UNION</span><span>소유 여행 + 동행 여행</span></div>
+    <div class="node k" style="left:306px;top:254px;width:330px;height:88px"><i>1</i><b>날씨 대안 추천</b><span class="m">adverseWeather()</span><span>실내 장소 최대 3곳, 앞뒤 경로 비교</span></div>
+    <div class="node " style="left:306px;top:360px;width:330px;height:88px"><b>관광 추천 그래프</b><span class="m">LangGraph.js</span><span>LLM 없이 규칙으로 고르고 검증</span></div>
+    <div class="node k" style="left:668px;top:254px;width:340px;height:194px"><i>2</i><b>ProviderCache</b><span>날씨 10분, Valhalla 경로 5분</span><span>Google 경로는 동시 요청만 공유</span><span>진행 중인 Promise를 함께 기다림</span><span>최대 512개, 실패는 저장하지 않음</span></div>
+    <div class="node " style="left:24px;top:572px;width:180px;height:104px"><b>일정과 경비</b><span class="m">planner</span><span>여행, 날짜, 항목</span></div>
+    <div class="node " style="left:220px;top:572px;width:180px;height:104px"><b>장소</b><span class="m">geo_data</span><span class="m">ST_DWithin</span></div>
+    <div class="node o" style="left:480px;top:572px;width:164px;height:104px"><b>Open-Meteo</b><span>10일 예보</span></div>
+    <div class="node o" style="left:662px;top:572px;width:164px;height:104px"><b>Valhalla</b><span>도보, 차량,</span><span>자전거 경로</span></div>
+    <div class="node o" style="left:844px;top:572px;width:164px;height:104px"><b>Google</b><span>대중교통 경로,</span><span>장소 상세</span></div>
+    <div class="tag" style="left:150px;top:166px">REST + expectedRevision</div>
+    <div class="tag" style="left:410px;top:186px">409 STALE_ITINERARY</div>
+    <div class="tag" style="left:140px;top:497px">SQL 트랜잭션</div>
+    <div class="tag" style="left:318px;top:497px">20km 거리 검색</div>
+    <div class="tag" style="left:838px;top:484px">캐시에 없을 때만</div>
+  </div>
+  <div class="legend"><div><i>1</i>날씨 대안</div><div><i>2</i>외부 API 호출 줄이기</div><div><i>3</i>동시 수정</div><div><i>4</i>목록 쿼리</div></div>
+</section>
+</html>
