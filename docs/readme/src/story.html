@@ -1,36 +1,36 @@
 <!doctype html>
 <html lang="ko">
 <meta charset="utf-8">
-<title>Book해도. 이야기</title>
+<title>Book해도. 문제 해결</title>
 <link rel="stylesheet" href="style.css">
 <style>:root { --main:#2e314e; --point:#d8404c; --tint:#e6ebf5; }</style>
 <section class="story">
   <div class="box w3 to">
     <div class="no"><i>01</i>왜 생긴 문제인가</div>
     <h2>지도 · 날씨 · 일정이<br>여러 앱에 흩어져 있음</h2>
-    <p>직접 홋카이도 여행을 계획하며 겪은 불편</p>
-    <p>눈 · 비가 오면 야외 일정이 그날 무너지기도 함</p>
+    <p>직접 홋카이도 여행을 계획하며 겪은 불편. 눈이나 비가 오면 야외 일정이 그날 무너지기도 함</p>
   </div>
   <div class="box w3">
     <div class="no"><i>02</i>풀어야 했던 문제</div>
-    <h2>날씨가 바뀌면 여행자가<br>그 자리에서 일정을 다시 짜야 함</h2>
-    <p>여러 앱을 오가며 대안 장소와 이동 경로를 직접 찾아야 했음</p>
+    <h2>외부 API에 기대는 만큼<br>느리고, 비싸고, 자주 겹침</h2>
+    <p>같은 예보를 세 번 받고, 순서만 바꿔도 모든 경로를 다시 조회. 동행자 둘이 동시에 저장하면 <b>나중 것이 먼저 것을 덮어쓸</b> 수 있음</p>
   </div>
   <div class="box how w4 to">
     <div class="no"><i>03</i>어떻게 풀었나</div>
     <ul>
-      <li><span>1</span><b>장소 · 경로 · 날씨를 한 화면에</b><p>일정을 짜는 화면에서 이동 거리와 시간, 날씨를 함께 확인</p></li>
-      <li><span>2</span><b>악천후 기준을 정하고 대안을 제안</b><p>기준을 넘으면 20km 이내 실내 장소를 최대 3곳 제안하고, 고르기 전 앞뒤 이동 경로를 미리 보여 줌</p></li>
-      <li><span>3</span><b>기간 · 비용 제약 안에서 수단 선택</b><p>익숙한 도구로 빨리 완성하고, 경로 조회 비용과 횟수 제한은 무료 계산 방식을 더해 해결</p></li>
-      <li><span>4</span><b>날씨 데이터를 바꿔 추천을 동작시킴</b><p>처음 고른 날씨 데이터로는 일본 예보를 받을 수 없어 다른 데이터로 교체</p></li>
+      <li><span>1</span><b>악천후를 규칙으로 판정하고 대안을 검색</b><p>강수 5mm, 적설 1cm, 확률 70%, 풍속 40km/h 중 하나라도 넘으면 PostGIS로 20km 안 실내 장소를 찾음</p></li>
+      <li><span>2</span><b>요청 단위를 바꾸고, 진행 중인 요청을 공유</b><p>날씨는 좌표별 10일 예보로, 경로는 구간별로 저장. 같은 요청이 동시에 오면 Promise 하나를 나눠 씀</p></li>
+      <li><span>3</span><b>버전 번호로 동시 수정을 막음</b><p>저장할 때 <code>expectedRevision</code>을 보내고 행을 잠근 채 비교. 다르면 409로 돌려보냄</p></li>
+      <li><span>4</span><b>인덱스를 타도록 목록 쿼리를 다시 씀</b><p><code>OR EXISTS</code>가 부르던 전체 스캔을 <code>UNION</code> 두 번의 인덱스 조회로</p></li>
     </ul>
   </div>
   <div class="box result w2">
-    <div class="no"><i>04</i>운영하며 고친 문제</div>
-    <div class="num"><strong><s>3회 →</s> 1회</strong><span>사흘 치 날씨를 볼 때<br>예보를 불러온 횟수</span></div>
-    <div class="num"><strong><s>9회 →</s> 5회</strong><span>일정을 다시 열고 고칠 때<br>경로를 불러온 횟수</span></div>
+    <div class="no"><i>04</i>측정한 결과</div>
+    <div class="num"><strong><s>3회 →</s> 1회</strong><span>사흘 치 예보 API 호출</span></div>
+    <div class="num"><strong><s>9회 →</s> 5회</strong><span>일정을 열고 고칠 때 경로 API 호출</span></div>
     <div class="num"><strong><s>3.3초 →</s> 0.9초</strong><span>같은 일정을 다시 여는 시간</span></div>
-    <p class="note">배포 후 약 15명이 쓰며 생긴 문제.<br>시간은 로컬에서 3번씩 잰 중앙값</p>
+    <div class="num"><strong><s>69.5 →</s> 0.42ms</strong><span>여행 목록 쿼리 (p50)</span></div>
+    <p class="note">로컬 측정. 앞의 셋은 3회 중앙값, 쿼리는 여행 5만 건의 합성 데이터 21회 중앙값</p>
   </div>
 </section>
 </html>
