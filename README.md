@@ -28,23 +28,23 @@
 ## 화면
 
 <p align="center">
-  <img src="docs/readme/screens/planner.webp" width="100%" alt="플래너. 사흘 일정이 날짜별 시간표에 놓여 있다">
+  <img src="docs/readme/screens/planner.webp" width="100%" alt="플래너. 나흘 일정이 날짜별 시간표에 색으로 나뉘어 있고, 위쪽에 준비, 지출, 초대, 채팅이 모여 있다">
 </p>
-
-야외 장소가 있는 날에 눈이 오면 가까운 실내 장소를 제안하고, 고르기 전에 앞뒤 이동을 비교해 줍니다.
 
 <p align="center">
-  <img src="docs/readme/screens/alternatives.webp" width="40%" alt="대안 추천. 모에레누마 공원 대신 갈 수 있는 실내 장소 두 곳">
-  <img src="docs/readme/screens/compare.webp" width="52%" alt="변경 미리보기. 바꾸기 전과 후의 거리와 이동 시간을 비교한다">
+  <img src="docs/readme/screens/weather.webp" width="49%" alt="눈이 오면 실내로. 모에레누마 공원 대신 갈 실내 장소와, 바꿨을 때 이동 시간이 66분에서 19분으로 줄어드는 비교">
+  <img src="docs/readme/screens/course.webp" width="49%" alt="하루 코스를 다시 짜 줌. 날씨 맞춤 실내 코스와 가까운 곳 중심 코스">
 </p>
-
-첫 화면에는 눈이 내립니다.
-
 <p align="center">
-  <img src="docs/readme/screens/landing.webp" width="100%" alt="첫 화면. 홋카이도 지도와 '가고 싶은 곳을 하나의 여행으로'라는 문구">
+  <img src="docs/readme/screens/route.webp" width="49%" alt="이동 시간까지 이어지는 하루. 장소 사이의 거리와 시간, 자동차와 도보와 자전거 비교">
+  <img src="docs/readme/screens/expense.webp" width="49%" alt="같이 쓴 돈은 바로 정산. 함께 쓴 돈 138,000엔과 내 몫, 주고받을 금액">
+</p>
+<p align="center">
+  <img src="docs/readme/screens/together.webp" width="49%" alt="준비도 대화도 한곳에서. 준비물 목록과 동행자 채팅">
+  <img src="docs/readme/screens/explore.webp" width="49%" alt="지역부터 둘러보기. 오타루 소개 카드와 홋카이도 지도">
 </p>
 
-화면 속 일정과 날씨, 이동 시간은 예시입니다.
+화면 속 여행과 날씨, 이동 시간, 지출은 예시입니다.
 
 ## 아키텍처
 
